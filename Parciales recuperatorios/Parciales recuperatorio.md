@@ -581,3 +581,352 @@ task body pesada is
 	servidor.sale(3);
 end pesada;
 ~~~
+
+## Parcial 1-12-25
+Una empresa de software cuenta con un sistema de compilación distribuida para acelerar el procesamiento de proyectos grandes. El sistema dispone de N workers, donde cada worker procesa exactamente un módulo. La compilación de cada módulo es independiente de las demás y la puede realizar cada worker en forma local. Una vez compilado, el worker debe subir su archivo objeto a un servidor de almacenamiento compartido (esta acción tarda un tiempo considerable). Este servidor solo puede ser usado por un worker a la vez, respetando el orden de llegada. La última etapa del proceso (enlace final) solo puede ejecutarse cuando todos los workers ya subieron su archivo al servidor. Una vez que todos los archivos fueron subidos, uno de los workers se ocupa de enlazar el proyecto para generar el ejecutable final (puede ser cualquiera de ellos, pero sólo uno). Implemente una solución al problema con **SEMÁFOROS** utilizando únicamente los procesos worker. <br>**Notas:** maximizar la concurrencia; existe la función _compilarModulo()_ que compila el módulo del worker que la invoca retornando un archivo objeto como resultado; existe la función _subirArchivoObjeto(ao)_ sube el archivo objeto recibido como argumento al servidor compartido; la función _enlazarProyecto()_ retorna el ejecutable final que debe guardarse en una variable compartida llamada _eje_.
+~~~
+
+sem mutex = 1;
+sem espera[N] = (*,0);
+cola esperando;
+boolean libre = true;
+int terminados = 0;
+sem mutexCant = 1;
+
+process worker[id: 0..N-1]{
+	archivoObjeto ao = compilarModulo();
+	P(mutex);
+	if(not libre){
+		esperando.push(id);
+		V(mutex);
+		P(espera[id]);
+	}
+	else{ 
+		libre = false;
+		V(mutex);
+	}
+	subirArchivoObjeto(ao);
+	P(mutex);
+	terminados++;
+	if(not esperando.isEmpty()) V(espera[c.pop]);
+	else libre = true;
+	V(mutex);
+	P(mutexCant);
+	terminados++;
+	if(termiandos == N) Eje eje = enlazarProyecto();
+	V(mutexCant);
+}
+
+~~~
+En un banco se utiliza un cajero automático para realizar operaciones bancarias. Existen N Clientes que deben usarlo y un Empleado de seguridad que administra el acceso de acuerdo con el orden dado por la edad (cuando el cajero está libre, deja pasar al de mayor edad de entre los que están esperando por entrar). El cajero automático solo puede ser usado por una persona a la vez. Implemente una solución al problema con **MONITORES** utilizando procesos para representar a los Clientes y al Empleado. **Notas:** existe la función _UsarCajero()_ que representa el uso del cajero; cada cliente conoce su edad mediante la función _obtenerEdad()_.
+~~~
+
+process cliente[id: 0..N]{
+	int edad = obtenerEdad();
+	
+	admin.paso(id,edad);
+	UsarCajero();
+	admin.salgo();
+}
+
+process empleado{
+	
+	for i=0; i<N; i++{
+		admin.sig();
+	}
+}
+
+monitor admin{
+	colaOrdenada c;
+	cond trabajar;
+	
+	procedure paso(int in id, int in edad){
+		c.push(id,edad); //se pushea ordenado segun la edad
+		signal(trabajar);
+		wait(miTurno[id]);
+	}
+	
+	procedure salgo{
+		signal(termino);
+	}
+	
+	procedure sig(){
+		if(c.isEmpty) wait(trabajar);
+		signal(miTurno[c.pop]);
+		wait(termino);
+	}
+}
+
+~~~
+En un estadio de fútbol se dará un recital al que asistirán P personas. Para ello, cada asistente debe retirar su entrada por alguna de las 5 boleterías del estadio presentando su DNI (cada persona retira una única entrada). Los asistentes son atendidos por orden de llegada por alguno de los 5 empleados del club (cada uno atiende una boletería). Implemente una solución al problema usando **PMA**, considerando que los empleados realizan tareas administrativas por 15 minutos cuando no hay asistentes para atender. **Notas:** cada persona conoce su DNI; existe la función _obtenerEntrada(DNI)_ que le retorna al empleado la entrada para el DNI provisto por argumento; existe la función _realizarTareasAdmin()_ que representa las tareas administrativas que el empleado realizad por 15 minutos.
+~~~
+
+chan llegada(integer,integer);
+chan respuesta[P](Entrada);
+
+process persona[id: 0..P-1]{
+	int dni = ...;
+	Entrada e;
+	
+	send llego(dni,id);
+	receive respuesta[id](e);
+}
+
+process admin{
+	int idP, idB, dni;
+	cola c;
+	
+	do
+		receive llego(dni,idP) ->
+			c.push(idP,dni);
+		[] if(not c.isEmpty()); receive sig(idB) ->
+			send trabajo[idB](c.pop);
+		[] if(c.isEmpty()) receive sig(idB) ->
+			send trabajo[idB](-1,-1);
+	od
+}
+
+process boleteria[id: 0..4]{
+	int idAux,dni;
+	Entrada e;
+	
+	while(true){
+		send sig(id);
+		receive trabajo[id](idAux,dni);
+		if( idAux <> -1){
+			e = obtenerEntrada(dni);
+			send respuesta[idAux](e);
+		}
+		else realizarTareasAdmin;
+	}
+}
+
+~~~
+Se desea modelar un sistema de recomendaciones para una plataforma de comercio electrónico. El sistema cuenta con 10 motores de recomendación, cada uno de ellos implementando un algoritmo distinto y operando sobre su propio conjunto de datos. Además, existe un Coordinador que genera solicitudes de recomendación y las procesa de manera indefinida. Cada vez que el coordinador genera una solicitud, la envía en paralelo a los 10 motores. Cada motor, al recibir la solicitud, ejecuta la función _Recomendar(solicitud, producto, puntaje)_, la cual retorna el producto recomendado para la solicitud ingresada y un puntaje numérico (de 0 a 100) que indica la relevancia de la recomendación generada. Cuando los 10 motores terminan, el Coordinador debe seleccionar el producto cuya recomendación tenga el mayor puntaje entre todas las recibidas. Luego de decidir la recomendación final, el Coordinador continúa inmediatamente procesando la siguiente solicitud. Implementar una solución de problema en **ADA**. <br>**Notas:** maximizar concurrencia; la función _generarSolicitud()_ genera la siguiente solicitud que se debe procesar; considere que la función Recomendar utilizada por los motores tarda un tiempo considerable.
+~~~
+
+task sistema is
+	entry solicitar(string: OUT solicitud);
+	entry termindo(string: IN producto; integer: IN puntaje);
+	entry sig();
+end sistema;
+
+task type motor;
+Vmotor: array(0..9) of motor;
+
+task body sistema is
+	solicitud: s;
+	string p,mejorP;
+	integer pu,masPu:= -1;
+	
+	while(true) loop
+		s:= generarSolicitud();
+		for(i=0; i<20; i++) loop
+			SELECT
+				accept solicitar(string: out solicitud) do
+					solicitud:= s;
+				end solicitar;
+			OR
+				accept terminado(string: IN producto; integer: IN puntaje) do
+					p:= producto;
+					pu:= puntaje;
+					if(pu > masPu) then
+						masPu:= pu;
+						mejorP:= p;
+					end if;
+				end terminado;
+			end SELECT;
+		end loop;
+		informar(mejorP); //simulo que guarda/informa el mejor producto para la recomendacion
+		for(i=0; i<10; i++) loop
+			accept sig();
+		end loop;
+	end loop;
+end sistema;
+
+task body motor is
+	solicitud: s;
+	string p;
+	integer pu;
+	
+	while(true){
+		sistema.solicitar(s);
+		Recomendar(s,p,pu);
+		sistema.terminado(p,pu);
+		sistema.sig();
+	}
+end motor;
+
+~~~
+
+## Parcial 18-12-23
+Resolver con **SEMÁFOROS** el siguiente problema. Se debe simular el uso de una máquina expendedora de gaseosas con capacidad para 100 latas por parte de U usuarios. Además existe un repositor encargado de reponer las latas de la máquina. Los usuarios usan la máquina según el orden de llegada. Cuando les toca usarla, sacan una lata y luego se retiran. En el caso de que la máquina se quede sin latas, entonces le debe avisar al repositor para que cargue nuevamente la máquina en forma completa. Luego de la recarga, saca una lata y se retira. <br>**Nota:** maximizar la concurrencia; mientras se reponen las latas se debe permitir que otros usuarios puedan agregarse a la fila.
+~~~
+
+int latas  = ..;
+sem sinLatas = 0;
+cola c;
+int esperando = 0;
+sem mutex = 1;
+sem seguir = 0;
+boolean libre = true
+
+process repositor{
+	while(true){
+		P(sinLatas);
+		latas = 100;
+		latas--; // entiendo que el repositor saca una lata cuando termina¿
+		V(seguir);
+	}
+}
+
+process usuario[id: 0..U-1]{
+	P(mutex);
+	if(not libre){
+		c.push(id);
+		V(mutex);
+		P(espera[id]);
+	}
+	else{
+		libre = false;
+		V(mutex);
+	}
+	if(latas == 0){
+		V(sinLatas);
+		P(seguir);
+	}
+	latas--
+	P(mutex);
+	if(not c.isEmpty) V(espera[c.pop()]);
+	else libre = true;
+	V(mutex);
+}
+
+~~~
+Resolver el siguiente problema con **MONITORES**. En una montaña hay 30 escaladores que en una parte de la subida deben utilizar un único paso de a uno a la vez y de acuerdo al orden de llegada al mismo. **Nota:** sólo se pueden utilizar procesos que representen a los escaladores; cada escalador usa sólo una vez el paso.
+~~~
+
+process escalador[id: 0..29]{
+	admin.llegue(id);
+	paso();
+	admin.sali();
+}
+
+monitor admin{
+	boolean libre = true;
+	int esperando = 0;
+	cond espera[30];
+	
+	procedure llegue(id){
+		if(not libre){
+			esperando++;
+			wait(espera);
+		}
+		else{
+			libre = false;
+		}
+	}
+	
+	procedure sali(){
+		if(esperando > 0){
+			signal(espera);
+			esperando--;
+		}
+		else{
+			libre = true;
+		}
+	}
+}
+
+~~~
+
+Resolver con **PASAJE DE MENSAJES ASINCRÓNICO (PMA)** el siguiente problema. En un negocio de cobros digitales hay P personas que deben pasar por la única caja de cobros para realizar el pago de sus boletas. Las personas son atendidas de acuerdo con el orden de llegada, teniendo prioridad aquellos que deben pagar menos de 5 boletas de los que pagan más. Adicionalmente, las personas embarazadas tienen prioridad sobre los dos casos anteriores. Las personas entregan sus boletas al cajero y el dinero de pago; el cajero les devuelve el vuelto y los recibos de pago.
+~~~
+
+chan aviso();
+chan embarazadas(Boletas,integer);
+chan menosBoletas(Boletas,integer);
+chan masBoletas(Boletas,integer);
+chan respuesta[P](integer,Recibo);
+
+process persona[id: 0..P-1]{
+	boolean embarazada = ...;
+	int d,cantBoletas = ...;
+	Boletas b;
+	Recibo r;
+	
+	if(embarazada) send embarazadas(b,d,id);
+	else if(cantBoletas < 5) send menosBoletas(b,d,id);
+	else send masBoletas(b,d,id);
+	send aviso();
+	receive rta[id](d,r);
+}
+
+process cajero{
+	int d,id;
+	Boletas b;
+	Recibo r;
+	
+	for i=0; i<P; i++{
+		receive aviso()
+		if(not empty(embarazadas)) -> 
+			receive embarazadas(b,d,id);
+		[] if(empty(embarazadas) and not empty(menosBoletas)) -> 
+			receive menosBoletas(b,d,id);
+		[] if(empty(embarazadas) and empty(menosBoletas) and not empty(masBoletas)) -> 
+			receive masBoletas(b,d,id);
+		fi
+		procesar(d,b,r);
+		send respuesta[id](dinero,r);
+	}
+}
+
+~~~
+Resolver con **ADA** el siguiente problema. La oficina central de una empresa de venta de indumentaria debe calcular cuántas veces fue vendido cada uno de los artículos de su catálogo. La empresa se compone de 100 sucursales y cada una de ellas maneja su propia base de datos de ventas. La oficina central cuenta con una herramienta que funciona de la siguiente manera: ante la consulta realizada para un artículo determinado, la herramienta envía el identificador del artículo a cada una de las sucursales, para que cada uno de éstas calcule cuántas veces fue vendido en ella. Al final del procesamiento, la herramienta debe conocer cuántas veces fue vendido en total, considerando todas las sucursales. Cuando ha terminado de procesar un artículo comienza con el siguiente (suponga que la herramienta tiene una función _generarArtículo_ que retorna el siguiente ID a consultar). <br>**Nota:** maximizar la concurrencia. Supongo que existe una función _ObtenerVentas(ID)_ que retorna la cantidad de veces que fue vendido el artículo con identificador ID en la base de datos de la sucursal que la llama.
+~~~
+
+task central is
+	entry pedido(integer: OUT identificador);
+	entry termine(integer: IN cantidad);
+	entry sig;
+end central
+
+task type sucursal;
+Vsucursal: array(0..99) of sucursal;
+
+task body central is
+	integer: total,id,c;
+	
+	loop
+		id = generarArticulo();
+		total:= 0;
+		for i=0; i<200; i++ loop
+			SELECT
+				accept pedido(integer: OUT identificador) do
+					identificador = id;
+				end pedido;
+			OR
+				WHEN(pedido'count == 0) -> accept termine(integer IN cantidad) do
+					total:= total + cantidad;
+				end termine;
+			end SELECT;
+		end loop;
+		for i=0; i<100; i+loop
+			accept sig;
+		end loop;
+	end loop;
+end central;
+
+task sucursal is{
+	integer id;
+	integer cantidad;
+	
+	loop
+		central.pedido(id);
+		cantidad = ObtenerVentas(id);
+		central.termine(cantidad);
+		central.sig;
+	end loop;
+}
+
+~~~
