@@ -137,3 +137,57 @@ Dentro del for Y hay una suma, un producto y dos asignaciones. El for externo se
 	- De P1 a P4 = 100 * 1000 * 16 = 1.600.000 UT
 	- De P5 a P8 = 50 * 1000 * 32 = 1.600.000 UT
 	- P9 y P10 = 200 * 1000 * 8 = 1.600.000 UT<br>El nuevo speedup seria 8.000.00 / 1.6000.000 = 5 y la eficiencia seria speedup (5) / speedup optimo (5) = 1 <- Eficiencia ideal 
+![](../images/Pasted%20image%2020261213153250.png)
+### 1)
+1) 
+	- **Concurrencia** es un concepto de software que permite especificar dos o mas programas secuenciales que pueden ejecutarse simultáneamente
+	- **Paralelismo** se asocia directamente con la ejecución física simultanea de múltiples tareas en múltiples procesadores, con el objetivo de reducir el tiempo de ejecución total
+2) La **sincronizacion** es la posesion de informacion sobre el estado o acciones de otro proceso con el fin de coordinar actividades entre ellos. Los 2 tipos existentes son:
+	- **Sincronizacion por exclusion mutua**: Asegura que a lo sumo un unico proceso tenga acceso a un recurso compartido o SC en un instante de tiempo dado
+	- **Sincronizacion por condicion**: Permite demorar la ejecucion de un proceso hasta que se cumpla una determinada condicion o estado del programa generado por otro proceso
+### 2)
+1) Las propiedades son:
+	- **Exclusion mutua**: A lo sumo 1 proceso puede estar su SC en un instante de tiempo
+	- **Ausencia de DeadLock**: Garantiza que en el sistema no existe un estado alcanzable en el cual dos o mas procesos queden esperando mutuamente de forma indefinida la liberación de recursos o el cumplimiento de condiciones que solo pueden pasar si los propios procesos son liberados
+	- **Eventual Entrada**: Garantiza que todos proceso que intenta entrar a su SC, eventualmente lograra hacerlo, evitando que sufra inanicion
+	- **Ausencia de demora innecesaria**: Si un proceso intenta entrar a su SC y los demas procesos estan en sus SNC o terminaron, el primer proceso no debe ser impedido de entrar
+2) 
+	- Ejemplo 1: INCORRECTO. No cumple con la ausencia de deadlock. Los procesos al poner aviso en true pueden llegar al while con todo el vector en true y quedar esperando que alguna posicion del vector cambia, nunca pasara.
+	- Ejemplo 2: INCORRECTO. No cumple con exclusion mutua ni ausencia de deadlock. Al trabaja con una cola compartida hay que tener excluir el uso de la misma, ya que el push no es atomico y pueden perderse valores, por lo tanto top(c) no devolvera todos los valores posibles y alguno proceso nunca pasaran de ese while. Ademas el pop tambien puede hacer que mas procesos nunca pasen del while ya que desencolaria su id antes que estos lo puedan leer
+	- Ejemplo 3: INCORRECTO. No cumple con la ausencia de demora innecesaria ni con la eventual entrada. En admin la primera instuccion es poner act en 0, esto hace que si los primeros workers son rapidos y siempre piden entrar a la SC los ultimos workers nunca puedan acceder a la suya, esto provoca inanicion y demora innecesaria en caso de que, por ejemplo, no haya workers pidiendo paso hasta el numero 100
+	- Ejemplo 4: INCORRECTO. No cumple con la demora innecesaria. Si el ultimo worker llega primero y el primero worker llega ultimo al while, este se quedara esperando para entrar a su SC innecesariamente mucho tiempo
+	- Ejemplo 5: INCORRECTO. No cumple con la exclusion mutua. Muchos procesos pueden leer al mismo tiempo que ocupado esta en false y pasar a la SC todos juntos, habria que excluir la lectura de esa variable y la asignacion de la misma
+### 3)
+1) Los **semaforos generales** pueden tomar valores enteros mayores al 0 y se usan para administrar recursos con multiples instancias o contabilizar eventos, mientras que los **binarios** solo toman 1 o 0 y se usan para exclusion mutua o sincronizacion.
+	- Generales:<br>    P(s): <await (s>0) s = s - 1;> <br>    V(s): <s = s + 1;>
+	- Binarios: <br>   P(b): <await (b>0) b = b - 1;> <br>   V(b): <await (b<1) b = b + 1;>
+2) Con **signal and wait** el proceso que hace el signal se duerme inmediatamente en la cola de entrada al monitor y compite con el resto de procesos para entrar y el proceso despertado continua su ejecucion en la instuccion posterior al wait. Mientras que con el **signal and continue** el proceso que se durmio en un wait queda compitiendo en la cola del wait, una vez llamado pasa competir por el uso del monitor junto al resto de procesos que quieren usarlo, el proceso que hace el signal continua su ejecucion hasta que termina de usar el monitor o se duerme en un wait
+### 4)
+1) La caracteristica prinicpal que diferencia a redezvous y RPC del pasaje de mensajes es que combinan una interfaz procedural con comunicacion bidireccional sincronica. <br>Las cosas de la comunicacion guardada de Rendezvous "conceptual" que no se tienen en ADA son:
+	- Las guardas en ADA no pueden referenciar a los parametros formales del entry
+	- No se puede ordenar o priorizar automáticamente las llamadas pendientes segun una expresion con clausula de scheduling
+2) 
+~~~
+
+chan valores[N,N](int);
+
+process Nodo[i: 1..N; j: 1..N]{
+	int maxLocal = v;       //valor inicial del pixel (i,j)
+	int maxRec;
+	bool vecinos[N,N];      //true si es vecino del Nodo actual
+	
+	for[r=0; r<2*(N-1); r++]{
+		for[f=1 to N; c=1 to N st vecinos[f,c]] send valores[f,c](maxLocal);
+		for[f=1 to N; c=1 to N st vecinos[f,c]]{
+			receive valores[i,j](maxRec);
+			if(maxRec > maxLocal) maxLocal = maxRec; 
+		}
+	}
+} 
+
+~~~
+### 5)
+Sabemos que n = 1000, P = 5. P0-P1 tardan 2 mins en la funcion ProcesarDato, P2 1 min y P3-P4 4 mins.<BR>La funcion procesarDato se ejecuta 200 * 5 (for externo, columnas) * 1000 (for interno, filas) = 1.000.000 veces 
+1) TSecuencial = tiempo que tarda el procesador mas rapido = 1min * 1.000.000 = 1.000.000 mins<br>Para calcular el tiempo paralelo sabeos que hay 5 procesadores, por lo tanto cada uno ejecutaria procesarDato 200 * 1000 veces = 200.000. Ahora tomamos el tiempo del procesador mas lento y lo multiplicamos = 200.000 * 4 mins = 800.00 mins 
+2) SpeedUp = Tsecuencial / Tparalelo = 1.000.000 / 800.000 = 1,25<br>Para la eficiencia precisamos saber el SpeedUp optimo que se calcula dandole una potencia de relativa de 1 al procesador mas potente, osea los tiempos quedarian asi: P2 = 1, P0-P1 = 1/2 y P3-P4 = 1/4. ahora sumamos esos tiempos para obtener el speedUp optimo 1 + 1/2 * 2 + 1/4 * 2 = 2,5. Ahora para calcular la eficiencia hacemos speedUp / speedUp optimo = 1,25 / 2,5 = 0,5
+3) Sabemos que nuestro speedUp optimo es 2,5 que corresponden a 1000/2,5 = 400 filas por procesador. Ahora le asignamos la cantidad de filas correspondiente a cada procesador:<br>P0-P1 = 400 * 1/2 = 200 filas cada uno <br>P2 = 400 * 1 = 400 filas<br>P3-P4 = 400 * 1/4 = 100 filas cada uno<br>Ahora calculamos los nuevos tiempos paralelos con la formula filas * columnas * unidades de tiempo<br>P0-P1 = 200 * 1000 * 2mins = 400.000 mins<br>P2 = 400 * 1000 * 1min = 400.000 mins<br>P3-P4 = 100 * 1000 * 4mins = 400.000 mins <br>Calculamos nuestro nuevo speedUp = 1.000.000 / 400.000 = 2,5<br>Ahora nustro nueva eficiencia = 2,5 / 2,5 = 1 <- eficiencia perfecta 
