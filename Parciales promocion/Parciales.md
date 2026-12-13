@@ -117,7 +117,7 @@ process Nodo[i: 1..N; j: 1..N]{
 	- Semaforo binario:
 		- P(b): <await (b>0) b = b - 1;>
 		- V(b): <await (b<1) b = b + 1:>
-3) Signal and continue, al hacer un signal, conserva el control exclusivo del monitor y continua ejecutando hasta salir del procedimiento o dormirse en un wait, ademas cuando se despierta a un proceso dormido pasa a la cola de entrada del monitor para volver a competir por su uso. El signal and wait, al hacer un signal, cede inmediatamente el control al monitor y pasa a esperar en la cola de entrada al monitor, el proceso despertado cpmienza a ejecutar dentro del monitor inmediatamente a partir de la instruccion siguiente al wait
+3) Signal and continue, al hacer un signal, conserva el control exclusivo del monitor y continua ejecutando hasta salir del procedimiento o dormirse en un wait, ademas cuando se despierta a un proceso dormido pasa a la cola de entrada del monitor para volver a competir por su uso. El signal and wait, al hacer un signal, cede inmediatamente el control al monitor y pasa a esperar en la cola de entrada al monitor, el proceso despertado comienza a ejecutar dentro del monitor inmediatamente a partir de la instruccion siguiente al wait
 ### 3)
 Las diferencias entre PMA y PMS son:
 - **Comportamiento del send**: En PMA el send es no bloqueante mientras que en PMS el send es bloqueante
@@ -163,7 +163,7 @@ Dentro del for Y hay una suma, un producto y dos asignaciones. El for externo se
 	- Binarios: <br>   P(b): <await (b>0) b = b - 1;> <br>   V(b): <await (b<1) b = b + 1;>
 2) Con **signal and wait** el proceso que hace el signal se duerme inmediatamente en la cola de entrada al monitor y compite con el resto de procesos para entrar y el proceso despertado continua su ejecucion en la instuccion posterior al wait. Mientras que con el **signal and continue** el proceso que se durmio en un wait queda compitiendo en la cola del wait, una vez llamado pasa competir por el uso del monitor junto al resto de procesos que quieren usarlo, el proceso que hace el signal continua su ejecucion hasta que termina de usar el monitor o se duerme en un wait
 ### 4)
-1) La caracteristica prinicpal que diferencia a redezvous y RPC del pasaje de mensajes es que combinan una interfaz procedural con comunicacion bidireccional sincronica. <br>Las cosas de la comunicacion guardada de Rendezvous "conceptual" que no se tienen en ADA son:
+1) La caracteristica prinicpal que diferencia a rendezvous y RPC del pasaje de mensajes es que combinan una interfaz procedural con comunicacion bidireccional sincronica. <br>Las cosas de la comunicacion guardada de Rendezvous "conceptual" que no se tienen en ADA son:
 	- Las guardas en ADA no pueden referenciar a los parametros formales del entry
 	- No se puede ordenar o priorizar automáticamente las llamadas pendientes segun una expresion con clausula de scheduling
 2) 
@@ -188,6 +188,6 @@ process Nodo[i: 1..N; j: 1..N]{
 ~~~
 ### 5)
 Sabemos que n = 1000, P = 5. P0-P1 tardan 2 mins en la funcion ProcesarDato, P2 1 min y P3-P4 4 mins.<BR>La funcion procesarDato se ejecuta 200 * 5 (for externo, columnas) * 1000 (for interno, filas) = 1.000.000 veces 
-1) TSecuencial = tiempo que tarda el procesador mas rapido = 1min * 1.000.000 = 1.000.000 mins<br>Para calcular el tiempo paralelo sabeos que hay 5 procesadores, por lo tanto cada uno ejecutaria procesarDato 200 * 1000 veces = 200.000. Ahora tomamos el tiempo del procesador mas lento y lo multiplicamos = 200.000 * 4 mins = 800.00 mins 
+1) TSecuencial = tiempo que tarda el procesador mas rapido = 1min * 1.000.000 = 1.000.000 mins<br>Para calcular el tiempo paralelo sabemos que hay 5 procesadores, por lo tanto cada uno ejecutaria procesarDato 200 * 1000 veces = 200.000. Ahora tomamos el tiempo del procesador mas lento y lo multiplicamos = 200.000 * 4 mins = 800.00 mins 
 2) SpeedUp = Tsecuencial / Tparalelo = 1.000.000 / 800.000 = 1,25<br>Para la eficiencia precisamos saber el SpeedUp optimo que se calcula dandole una potencia de relativa de 1 al procesador mas potente, osea los tiempos quedarian asi: P2 = 1, P0-P1 = 1/2 y P3-P4 = 1/4. ahora sumamos esos tiempos para obtener el speedUp optimo 1 + 1/2 * 2 + 1/4 * 2 = 2,5. Ahora para calcular la eficiencia hacemos speedUp / speedUp optimo = 1,25 / 2,5 = 0,5
 3) Sabemos que nuestro speedUp optimo es 2,5 que corresponden a 1000/2,5 = 400 filas por procesador. Ahora le asignamos la cantidad de filas correspondiente a cada procesador:<br>P0-P1 = 400 * 1/2 = 200 filas cada uno <br>P2 = 400 * 1 = 400 filas<br>P3-P4 = 400 * 1/4 = 100 filas cada uno<br>Ahora calculamos los nuevos tiempos paralelos con la formula filas * columnas * unidades de tiempo<br>P0-P1 = 200 * 1000 * 2mins = 400.000 mins<br>P2 = 400 * 1000 * 1min = 400.000 mins<br>P3-P4 = 100 * 1000 * 4mins = 400.000 mins <br>Calculamos nuestro nuevo speedUp = 1.000.000 / 400.000 = 2,5<br>Ahora nustro nueva eficiencia = 2,5 / 2,5 = 1 <- eficiencia perfecta 
